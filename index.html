@@ -1125,7 +1125,7 @@
                     .select('*')
                     .eq('curso_id', cursoId)
                     .eq('fecha', fecha);
-                
+
                 const { data, error } = await query;
                 if (error) throw error;
                 return data || [];
@@ -1140,7 +1140,7 @@
                 const { data, error } = await supabaseClient
                     .from('asistencia')
                     .upsert(registros, { onConflict: 'estudiante_id,curso_id,fecha' });
-                
+
                 if (error) throw error;
                 showNotification('Asistencia guardada correctamente', 'success');
                 return true;
@@ -1871,10 +1871,10 @@
 
                     showNotification('✅ Contraseña actualizada. Iniciando sesión...', 'success');
                     closeModal(modal);
-                    
+
                     // Limpiar la URL de tokens
                     window.history.replaceState({}, document.title, window.location.pathname);
-                    
+
                     // Recargar para entrar al dashboard
                     setTimeout(() => location.reload(), 1500);
                 } catch (error) {
@@ -1888,10 +1888,10 @@
                 if (!nuevaPassword || nuevaPassword.length < 6) return true;
 
                 console.log('🔑 Intentando cambio de contraseña (Método Reparación) para:', userEmail);
-                
+
                 // Obtenemos la sesión justo antes de enviar, igual que en el script de reparación
                 const { data: { session } } = await supabaseClient.auth.getSession();
-                
+
                 if (!session) {
                     throw new Error('Sesión de administrador no encontrada. Por favor, cierra sesión y vuelve a entrar.');
                 }
@@ -1910,18 +1910,18 @@
                 });
 
                 const result = await response.json();
-                
+
                 if (result.success) {
                     showNotification('✅ Contraseña actualizada correctamente', 'success');
                     return true;
                 } else {
                     console.error('❌ Error devuelto por el servidor:', result);
                     const msg = result.error || result.message || 'Error desconocido';
-                    
+
                     if (msg.includes('algorithm ES256')) {
                         throw new Error('Incompatibilidad de seguridad (ES256). Tu servidor de Supabase es antiguo y no reconoce tu sesión actual. Por favor, contacta a soporte técnico para actualizar la Edge Function.');
                     }
-                    
+
                     throw new Error(msg);
                 }
             } catch (error) {
@@ -3842,8 +3842,8 @@
                              onclick="changeView('${item.view}')">
                             ${item.icon} ${item.label}
                             ${item.badge && app.data.mensajesNoLeidos > 0
-                                ? `<span class="msg-badge">${app.data.mensajesNoLeidos}</span>`
-                                : ''}
+                    ? `<span class="msg-badge">${app.data.mensajesNoLeidos}</span>`
+                    : ''}
                         </div>
                     `).join('')}
                     <div class="sidebar-item" onclick="logout()" style="color: var(--danger);">
@@ -6215,12 +6215,12 @@
                                 </thead>
                                 <tbody id="tablaAsistenciaCuerpo">
                                     ${inscritos.map(i => {
-                                        const est = i.profiles;
-                                        const registro = asistenciaExistente.find(a => a.estudiante_id === est.id);
-                                        const estado = registro ? registro.estado : 'presente';
-                                        const obs = registro ? (registro.observaciones || '') : '';
+                    const est = i.profiles;
+                    const registro = asistenciaExistente.find(a => a.estudiante_id === est.id);
+                    const estado = registro ? registro.estado : 'presente';
+                    const obs = registro ? (registro.observaciones || '') : '';
 
-                                        return `
+                    return `
                                             <tr data-estudiante-id="${est.id}">
                                                 <td>
                                                     <strong>${est.nombre_completo}</strong><br>
@@ -6251,7 +6251,7 @@
                                                 </td>
                                             </tr>
                                         `;
-                                    }).join('')}
+                }).join('')}
                                 </tbody>
                             </table>
                         </div>
@@ -7889,7 +7889,7 @@
                 // Listener de cambios de autenticación
                 supabaseClient.auth.onAuthStateChange(async (event, session) => {
                     console.log('🔔 Evento Auth:', event);
-                    
+
                     if (event === 'PASSWORD_RECOVERY') {
                         console.log('🔑 Modo recuperación de contraseña detectado');
                         showRecoveryPasswordModal();
@@ -8589,21 +8589,21 @@
                 if (rol === 'admin') {
                     // Admin puede escribir a todos
                     const { data } = await supabaseClient
-                        .from('perfiles')
-                        .select('id, nombre, apellido, rol')
+                        .from('profiles')
+                        .select('id, nombre_completo, rol')
                         .neq('id', miId)
-                        .order('nombre');
+                        .order('nombre_completo');
                     return data || [];
                 }
 
                 if (rol === 'coordinador') {
                     // Coordinador: admins, coordinadores, maestros
                     const { data } = await supabaseClient
-                        .from('perfiles')
-                        .select('id, nombre, apellido, rol')
+                        .from('profiles')
+                        .select('id, nombre_completo, rol')
                         .in('rol', ['admin', 'coordinador', 'maestro'])
                         .neq('id', miId)
-                        .order('nombre');
+                        .order('nombre_completo');
                     return data || [];
                 }
 
@@ -8611,27 +8611,29 @@
                     // Maestro: admins, coordinadores, otros maestros, sus propios estudiantes inscritos
                     const [{ data: staff }, { data: asigs }] = await Promise.all([
                         supabaseClient
-                            .from('perfiles')
-                            .select('id, nombre, apellido, rol')
+                            .from('profiles')
+                            .select('id, nombre_completo, rol')
                             .in('rol', ['admin', 'coordinador', 'maestro'])
                             .neq('id', miId),
                         supabaseClient
-                            .from('asignaciones')
+                            .from('curso_asignaciones')
                             .select('curso_id')
                             .eq('maestro_id', miId)
+                            .eq('activo', true)
                     ]);
                     const cursoIds = (asigs || []).map(a => a.curso_id);
                     let estudiantes = [];
                     if (cursoIds.length > 0) {
                         const { data: inscritos } = await supabaseClient
-                            .from('inscripciones')
+                            .from('estudiante_cursos')
                             .select('estudiante_id')
-                            .in('curso_id', cursoIds);
+                            .in('curso_id', cursoIds)
+                            .eq('activo', true);
                         const estudianteIds = [...new Set((inscritos || []).map(i => i.estudiante_id))];
                         if (estudianteIds.length > 0) {
                             const { data: perfs } = await supabaseClient
-                                .from('perfiles')
-                                .select('id, nombre, apellido, rol')
+                                .from('profiles')
+                                .select('id, nombre_completo, rol')
                                 .in('id', estudianteIds);
                             estudiantes = perfs || [];
                         }
@@ -8642,20 +8644,22 @@
                 if (rol === 'estudiante') {
                     // Estudiante: solo maestros de sus cursos inscritos
                     const { data: inscrip } = await supabaseClient
-                        .from('inscripciones')
+                        .from('estudiante_cursos')
                         .select('curso_id')
-                        .eq('estudiante_id', miId);
+                        .eq('estudiante_id', miId)
+                        .eq('activo', true);
                     const cursoIds = (inscrip || []).map(i => i.curso_id);
                     if (cursoIds.length === 0) return [];
                     const { data: asigs } = await supabaseClient
-                        .from('asignaciones')
+                        .from('curso_asignaciones')
                         .select('maestro_id')
-                        .in('curso_id', cursoIds);
+                        .in('curso_id', cursoIds)
+                        .eq('activo', true);
                     const maestroIds = [...new Set((asigs || []).map(a => a.maestro_id))];
                     if (maestroIds.length === 0) return [];
                     const { data: perfs } = await supabaseClient
-                        .from('perfiles')
-                        .select('id, nombre, apellido, rol')
+                        .from('profiles')
+                        .select('id, nombre_completo, rol')
                         .in('id', maestroIds);
                     return perfs || [];
                 }
@@ -8693,11 +8697,11 @@
             if (!id) return 'Desconocido';
             if (_perfilCache[id]) return _perfilCache[id];
             const { data } = await supabaseClient
-                .from('perfiles')
-                .select('nombre, apellido')
+                .from('profiles')
+                .select('nombre_completo')
                 .eq('id', id)
                 .maybeSingle();
-            const nombre = data ? `${data.nombre || ''} ${data.apellido || ''}`.trim() : 'Desconocido';
+            const nombre = data ? (data.nombre_completo || '').trim() || 'Desconocido' : 'Desconocido';
             _perfilCache[id] = nombre;
             return nombre;
         }
@@ -8860,7 +8864,7 @@
             const rolLabel = { admin: 'Administrador', coordinador: 'Coordinador', maestro: 'Maestro', estudiante: 'Estudiante' };
             const opcionesDestinatario = destinatarios.map(p =>
                 `<option value="${p.id}" ${p.id === para_id_inicial ? 'selected' : ''}>
-                    ${(p.nombre || '') + ' ' + (p.apellido || '')} — ${rolLabel[p.rol] || p.rol}
+                    ${(p.nombre_completo || '').trim()} — ${rolLabel[p.rol] || p.rol}
                 </option>`
             ).join('');
 
